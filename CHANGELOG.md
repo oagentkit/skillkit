@@ -2,7 +2,39 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
-## [v0.10.9] — 2026-12-06
+## [v0.10.9] — 2026-12-09
+
+- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.76.0
+- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.31.0
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oagentkit/guardx` | `v0.30.1` | `v0.31.0` |
+| `github.com/oekit/pkg` | `v0.73.0` | `v0.75.0` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+无站点生成物（该仓不需要）
+
+- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.73.0
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oekit/pkg` | `v0.71.0` | `v0.73.0` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+无站点生成物（该仓不需要）
 
 - 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.71.0
 
@@ -47,6 +79,17 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
 本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
 与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
 只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+
+
+- feat(disclose)：技能披露选判定包——自 goagent-kernel skilldisclose 上抛归位（#158 提案）
+
+- 概念域归位：与 skill 包同族（skill 管 SKILL.md 内容与加载，disclose 管「挑哪几个」）；
+  三信号分层判定（点名 1000 压过一切 / 资源段级命中 30 / 描述相关度封顶 5）+
+  预算裁剪显式（Truncated + 原因）+ 空结果必须写原因（四类空结果各自可辨）
+- 纯 stdlib + oekit/pkg/errors，无新地板（v0.73.0 已覆盖）
+- 测试全量随迁（含 unicode 分词/预算裁剪/归一化用例），逐字等价移植
+- api-lifecycle 登记 disclose/Experimental since v0.10.9
+Refs goagent-kernel#660
 
 
 ## [v0.10.8] — 2026-12-05
