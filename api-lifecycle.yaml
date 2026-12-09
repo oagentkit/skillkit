@@ -15,6 +15,10 @@ packages:
     level: Experimental
     since: v0.10.7
     reason: 领域包（expert/pack 目录布局）的契约面——`_shared/` + `<包>/` 布局约定与 MCP 工具面加载规则（基线/整文件覆盖/字典序冲突）的单一事实源；未过一个 minor 无 breaking 窗口（api-compat.md 晋级条件一），初值如实记为不承诺兼容
+  - pkg: disclose
+    level: Experimental
+    since: v0.10.9
+    reason: 技能披露选判定——给定目录与查询，确定性挑出该披露给模型的技能（点名 > 资源命中 > 描述相关三信号分层 + 预算裁剪显式 + 空结果必须写原因），自 goagent-kernel skilldisclose 上抛归位（与 skill 包的渐进披露同族：skill 管内容与加载、disclose 管「挑哪几个」）；未过一个 minor 无 breaking 窗口（api-compat.md 晋级条件一），初值如实记为不承诺兼容
   - pkg: lineage
     level: Experimental
     since: v0.10.7

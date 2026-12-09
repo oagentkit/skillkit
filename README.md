@@ -1,6 +1,6 @@
 # skillkit
 
-技能与资产契约——SKILL.md 渐进披露/领域包布局契约/装配血缘图 —— oagentkit 模块矩阵 **tier 2**（集成层，依赖 tier0/tier1 + 重第三方地板）。
+技能与资产契约——SKILL.md 渐进披露/技能披露选判定/领域包布局契约/装配血缘图 —— oagentkit 模块矩阵 **tier 2**（集成层，依赖 tier0/tier1 + 重第三方地板）。
 
 ```
 go get github.com/oagentkit/skillkit
@@ -11,6 +11,7 @@ go get github.com/oagentkit/skillkit
 | `skill` | SKILL.md 渐进披露：元数据常驻、正文按需加载；多根技能库与版本判定 |
 | `pack` | 领域包（expert/pack 目录布局）的契约面 |
 | `lineage` | 装配血缘：expert → skill → MCP server 三类资产节点的依赖图 |
+| `disclose` | 技能披露选判定：确定性挑出该披露给模型的技能（点名 > 资源命中 > 描述相关） |
 
 ## 定位
 

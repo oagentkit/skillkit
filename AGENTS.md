@@ -10,6 +10,7 @@
 `skill/`
 `pack/`
 `lineage/`
+`disclose/`
 ```
 
 ## 硬规则
