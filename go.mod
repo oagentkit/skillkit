@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Masterminds/semver/v3 v3.3.1
 	github.com/cloudwego/eino v0.9.21
-	github.com/oagentkit/guardx v0.32.0
+	github.com/oagentkit/guardx v0.32.1
 	github.com/oagentkit/textx v0.14.1
 	github.com/oekit/pkg v0.78.0
 	gopkg.in/yaml.v3 v3.0.1
