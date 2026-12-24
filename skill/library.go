@@ -63,8 +63,15 @@ type LibMeta struct {
 	Deprecated     *Deprecated `yaml:"deprecated,omitempty" json:"deprecated,omitempty"`
 	Provides       []string    `yaml:"provides,omitempty" json:"provides,omitempty"` // 能力标签（登记/展示；重复声明由调用方告警）
 	Compatibility  string      `yaml:"compatibility,omitempty" json:"compatibility,omitempty"`
-	Source         string      `yaml:"-" json:"source"` // 来源前缀标签
-	Path           string      `yaml:"-" json:"-"`      // SKILL.md 相对路径
+	// Context/Agent/Model 是 eino adk/middlewares/skill 的 frontmatter 扩展键
+	// （skillkit#182 Backend 适配面）：context=fork/fork_with_context 让技能跑
+	// 子 agent；agent 选 AgentHub 工厂名；model 走 per-skill 模型覆盖。
+	// 原样承接不改变 skillkit 既有决策式加载语义。
+	Context string `yaml:"context,omitempty" json:"context,omitempty"`
+	Agent   string `yaml:"agent,omitempty" json:"agent,omitempty"`
+	Model   string `yaml:"model,omitempty" json:"model,omitempty"`
+	Source  string `yaml:"-" json:"source"` // 来源前缀标签
+	Path    string `yaml:"-" json:"-"`      // SKILL.md 相对路径
 }
 
 // DeprecationExpired 弃用窗口是否已过（remove_after 当日结束算未过期）。
@@ -392,6 +399,9 @@ func (l *Library) ListSkills(_ context.Context) ([]Meta, error) {
 			Title:       e.Meta.Title,
 			Version:     e.Meta.Version,
 			Description: e.Meta.Description,
+			Context:     e.Meta.Context,
+			Agent:       e.Meta.Agent,
+			Model:       e.Meta.Model,
 		})
 	}
 	slices.SortFunc(out, func(a, b Meta) int { return cmp.Compare(a.Name, b.Name) })

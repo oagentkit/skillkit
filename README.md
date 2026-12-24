@@ -8,7 +8,7 @@ go get github.com/oagentkit/skillkit
 
 | 包 | 职责 |
 |---|---|
-| `skill` | SKILL.md 渐进披露：元数据常驻、正文按需加载；多根技能库与版本判定 |
+| `skill` | SKILL.md 渐进披露：元数据常驻、正文按需加载；多根技能库与版本判定；`ADKBackend` 适配 eino `adk/middlewares/skill.Backend`（skillkit#182，含 context/agent/model frontmatter 透传） |
 | `pack` | 领域包（expert/pack 目录布局）的契约面 |
 | `lineage` | 装配血缘：expert → skill → MCP server 三类资产节点的依赖图 |
 | `disclose` | 技能披露选判定：确定性挑出该披露给模型的技能（点名 > 资源命中 > 描述相关） |
