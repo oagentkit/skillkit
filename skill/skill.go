@@ -72,6 +72,11 @@ type Meta struct {
 	Title       string
 	Version     string
 	Description string
+	// Context/Agent/Model：eino adk skill 面 frontmatter（skillkit#182）——
+	// 供 ADKBackend 原样映射，决策式加载路径不消费。
+	Context string
+	Agent   string
+	Model   string
 }
 
 // Provider 内容解析接口。
