@@ -182,9 +182,9 @@ func (c *Catalog) Disclose(q Query, b Budget) (Result, error) {
 		excluded[normalizeSkillName(e)] = true
 	}
 	words := tokenize(q.Text)
-	mention := strings.TrimSpace(q.Mention)
 	// 点名词与资源路径都是**查询级**的不变量：小写化一次，别在技能循环里重复。
-	mentionLower := strings.ToLower(mention)
+	// 点名归一与技能名/Exclude 共用 normalizeSkillName（TrimSpace + 小写，skillkit#190）。
+	mentionLower := normalizeSkillName(q.Mention)
 	pathsLower := lowerEach(q.Resources)
 
 	var scored []Scored
@@ -193,7 +193,7 @@ func (c *Catalog) Disclose(q Query, b Budget) (Result, error) {
 		if excluded[e.lowerName] {
 			continue
 		}
-		score := scoreOf(e, mention, mentionLower, words, pathsLower)
+		score := scoreOf(e, mentionLower, words, pathsLower)
 		if score == 0 {
 			continue
 		}
