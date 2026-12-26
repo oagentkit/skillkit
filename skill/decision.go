@@ -186,7 +186,7 @@ func capContent(out *useSkillOut, capBytes int) {
 // Description 属同一半可信威胁模型：先折叠空白成单行（目录名本不应含空白，
 // 折叠无损），再交 EscapeUntrusted 中和行首结构标记——保证名字不越出条目行。
 func listEntryName(name string) string {
-	return fence.EscapeUntrusted(strings.Join(strings.Fields(name), " "))
+	return fence.EscapeUntrustedSingleLine(name)
 }
 
 // ListPrompt 渲染可用 skill 清单（注入提示词的决策依据，不含正文）。
@@ -203,7 +203,10 @@ func ListPrompt(metas []Meta) string {
 	b.WriteString("可用 skill 清单（如任务相关，用 use_skill 工具加载全文）：\n")
 	for _, m := range metas {
 		name := listEntryName(m.Name)
-		desc := fence.EscapeUntrusted(m.Description)
+		// Description 同属半可信且可为多行（YAML 块标量/双引号 \n 转义）：
+		// 先折叠单行再消毒（oagentkit/skillkit#188）——只做 EscapeUntrusted
+		// 挡不住纯文本顶格伪指令行越出条目（guardx#242 点名的残余面）。
+		desc := fence.EscapeUntrustedSingleLine(m.Description)
 		if desc == "" {
 			desc = "（无描述）"
 		}
@@ -213,7 +216,7 @@ func ListPrompt(metas []Meta) string {
 			// 行首括注——description 里的注入被中和、title 里的原样越出条目，
 			// 同一威胁模型开了旁路。先折叠单行再消毒：折叠后的行首结构标记
 			// 由 EscapeUntrusted 中和。
-			title := fence.EscapeUntrusted(strings.Join(strings.Fields(m.Title), " "))
+			title := fence.EscapeUntrustedSingleLine(m.Title)
 			fmt.Fprintf(&b, "- **%s**（%s）：%s\n", name, title, desc)
 		} else {
 			fmt.Fprintf(&b, "- **%s**：%s\n", name, desc)
