@@ -44,8 +44,8 @@ type ManifestTool struct {
 	Desc string `yaml:"desc" json:"desc,omitempty"`
 }
 
-// ToolManifest MCP server 工具面契约清单（`_shared/mcp/<server>.yaml` 或
-// `<包>/mcp/<server>.yaml`）。conf（运行时装配）是装配事实源，清单是契约事实源；
+// ToolManifest MCP server 工具面契约清单（`_shared/mcp/<server>.yaml`/`.yml` 或
+// `<包>/mcp/<server>.yaml`/`.yml`）。conf（运行时装配）是装配事实源，清单是契约事实源；
 // 两者对账由调用方做（缺清单=现状语义：授予反查推导，不对账）。
 type ToolManifest struct {
 	Server      string         `yaml:"-" json:"-"` // 文件名（<server>.yaml），加载期填
@@ -56,9 +56,11 @@ type ToolManifest struct {
 	From        string         `yaml:"-" json:"from,omitempty"` // 生效来源（"_shared" 或包名；同名词冲突提示用）
 }
 
-// LoadToolManifests 扫描 FS 的契约清单：`_shared/mcp/*.yaml` 基线 + 各包
-// `mcp/*.yaml` 覆盖。规则：
+// LoadToolManifests 扫描 FS 的契约清单：`_shared/mcp/*.yaml`/`.yml` 基线 + 各包
+// `mcp/*.yaml`/`.yml` 覆盖。规则：
 //   - 目录不存在=无清单（合法，恒返回非 nil map）；
+//   - 清单后缀认 .yaml 与 .yml（skillkit#191：此前 .yml 被静默忽略、零信号缺
+//     一份契约；同目录同 server 两后缀并存时 .yaml 生效并产警告）；
 //   - 包清单整文件替换 _shared 基线（不是 merge——「扩展清单」应拷出全量再增改）；
 //   - 包间同名冲突 → 警告 + 按包名字典序第一个生效（确定性、可测试；
 //     两包真争同一 server 的工具面属治理问题，警告暴露给人裁决）。
@@ -87,7 +89,7 @@ type manifestLoader struct {
 	warns []string
 }
 
-// parseDir 解析单目录下的 *.yaml 清单；目录不存在=无清单（合法布局形态）。
+// parseDir 解析单目录下的 *.yaml / *.yml 清单；目录不存在=无清单（合法布局形态）。
 // 其余 FS 故障（权限/IO）上抛——静默吞掉会让血缘对账面静默退化且无任何信号
 // （与同包 LayoutDirs 对根目录错误的显式上抛同纪律；第六轮审计）。
 func (l *manifestLoader) parseDir(dir, owner string) error {
@@ -99,10 +101,13 @@ func (l *manifestLoader) parseDir(dir, owner string) error {
 		return fmt.Errorf("tool_manifest: 读取目录 %s 失败: %w", dir, err)
 	}
 	for _, f := range sub {
-		if f.IsDir() || !strings.HasSuffix(f.Name(), ".yaml") {
+		if f.IsDir() {
 			continue
 		}
-		server := strings.TrimSuffix(f.Name(), ".yaml")
+		server, ok := manifestServer(f.Name())
+		if !ok {
+			continue
+		}
 		m, err := readManifest(l.fsys, dir, f.Name(), server, owner)
 		if err != nil {
 			return err
@@ -110,6 +115,20 @@ func (l *manifestLoader) parseDir(dir, owner string) error {
 		l.merge(server, owner, m)
 	}
 	return nil
+}
+
+// manifestServer 判定文件名是否为契约清单并返回 server 名：认 *.yaml 与 *.yml
+// （Go 生态与 YAML 惯用的另一后缀，skillkit#191——此前只认 .yaml，koko.yml 被
+// 静默忽略，契约面缺一份且无任何信号）。其它文件不属于清单面，跳过。
+func manifestServer(filename string) (string, bool) {
+	switch {
+	case strings.HasSuffix(filename, ".yaml"):
+		return strings.TrimSuffix(filename, ".yaml"), true
+	case strings.HasSuffix(filename, ".yml"):
+		return strings.TrimSuffix(filename, ".yml"), true
+	default:
+		return "", false
+	}
 }
 
 // readManifest 读盘并解析单个清单文件。
@@ -127,10 +146,17 @@ func readManifest(fsys fs.FS, dir, file, server, owner string) (*ToolManifest, e
 }
 
 // merge 合入结果表：包覆盖 _shared 基线合法；包间同名冲突警告 + 先到先得。
+// 同一目录同 server 双后缀并存（.yaml 与 .yml）→ 警告 + 按扩展名序 .yaml 生效
+// （ReadDir 字典序保证 .yaml 先入，先到先得即 .yaml 胜出）。
 func (l *manifestLoader) merge(server, owner string, m *ToolManifest) {
 	prev, dup := l.out[server]
 	if !dup {
 		l.out[server] = m
+		return
+	}
+	if prev.From == owner {
+		l.warns = append(l.warns, fmt.Sprintf("tool_manifest %q 在 %s 同时存在 .yaml 与 .yml，按 .yaml 生效",
+			server, owner))
 		return
 	}
 	if prev.From == LayoutBaseline {
