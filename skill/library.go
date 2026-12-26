@@ -99,10 +99,20 @@ var (
 	dateRe   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
+// Context 合法值（与 eino adk/middlewares/skill.ContextMode 同值；空串=inline）。
+// 非法值在 eino 侧会落进 default 分支被当 inline 执行——「子 agent 隔离/上下文
+// 分叉」的预期边界静默丢失（skillkit#187），故加载期 fail-fast 拦截。
+const (
+	contextFork            = "fork"
+	contextForkWithContext = "fork_with_context"
+)
+
 // Validate 元数据硬校验（加载期 fail-fast；错误信息带「字段: 消息」定位）。
 //   - mode/maturity 枚举；version 须为 SemVer（缺省 0.0.0 合法）；
 //   - maturity=deprecated 必须带 deprecated.remove_after（YYYY-MM-DD）——弃用必须有窗口终点；
-//   - requires_mcp[].server 非空。
+//   - requires_mcp[].server 非空；
+//   - context 仅允许空串/fork/fork_with_context，fork 类要求 agent 非空
+//     （skillkit#187：防止拼写错误静默退回 inline、agent 缺失拖到运行时报错）。
 func (m LibMeta) Validate() error {
 	switch m.Mode {
 	case ModeStatic, ModeOnDemand:
@@ -120,6 +130,16 @@ func (m LibMeta) Validate() error {
 	if m.Maturity == MaturityDeprecated {
 		if err := validateDeprecated(m.Deprecated); err != nil {
 			return err
+		}
+	}
+	switch m.Context {
+	case "", contextFork, contextForkWithContext:
+	default:
+		return fmt.Errorf("skill: context 非法 %q（空|fork|fork_with_context）", m.Context)
+	}
+	if m.Context == contextFork || m.Context == contextForkWithContext {
+		if strings.TrimSpace(m.Agent) == "" {
+			return fmt.Errorf("skill: context=%s 时 agent 不能为空", m.Context)
 		}
 	}
 	for i, dep := range m.RequiresMCP {
