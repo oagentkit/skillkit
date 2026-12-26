@@ -178,7 +178,7 @@ func rawPathHasSegmentRun(path, declared string) bool {
 }
 
 func scoreOfRaw(s Skill, mention string, words map[string]bool, resources []string) int {
-	if mention != "" && mention == s.Name {
+	if mention != "" && strings.EqualFold(mention, s.Name) {
 		return scoreMention
 	}
 	score := 0
@@ -247,7 +247,8 @@ func TestScoreOfMatchesRawOracle(t *testing.T) {
 		mentionLower := strings.ToLower(mention)
 		pathsLower := lowerEach(tc.resources)
 		for _, e := range c.skills {
-			got := scoreOf(e, mention, mentionLower, words, pathsLower)
+			_ = mentionLower
+			got := scoreOf(e, mentionLower, words, pathsLower)
 			want := scoreOfRaw(e.skill, mention, words, tc.resources)
 			if got != want {
 				t.Fatalf("mention=%q text=%q res=%v 技能 %s: 预计算 %d != 现算 %d",

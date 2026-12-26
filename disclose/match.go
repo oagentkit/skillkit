@@ -54,9 +54,11 @@ func normalizeSkillName(s string) string {
 // 要么来自查询级预计算（mentionLower / pathsLower）。这条口径必须写在签名上而不是
 // 靠注释约定——一旦有人在循环里传回原样，结果不会报错，只会**静默漏命中**：
 // 查询「Alpha」再也匹配不到描述里的「ALPHA」。
-func scoreOf(e entry, mention, mentionLower string, words map[string]bool, pathsLower []string) int {
-	s := e.skill
-	if mention != "" && mention == s.Name {
+func scoreOf(e entry, mentionLower string, words map[string]bool, pathsLower []string) int {
+	// 点名精确命中与包内其余匹配同一口径（大小写无关，skillkit#190）：此前用
+	// 原值字节相等（mention == s.Name），"VUE"/"vue" 点名 "Vue" 拿不到点名分，
+	// 与名称包含档同分后被描述词相关度反超——违反「点名优先」判据 1。
+	if mentionLower != "" && mentionLower == e.lowerName {
 		return scoreMention
 	}
 	score := 0
