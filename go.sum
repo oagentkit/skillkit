@@ -75,8 +75,8 @@ github.com/oagentkit/guardx v0.34.2 h1:lR7K3vxbl2pmi9u5QqxMRT4+d1O2ncbdOEz1ofolZ
 github.com/oagentkit/guardx v0.34.2/go.mod h1:k9NAdjvSViou4I96WyknoHZ97e4HMiqV97K5xrsGDmI=
 github.com/oagentkit/textx v0.17.0 h1:DvnOwJLS2lJT4K/e8VpdS1nMlh8dabGQiuFn/oYZfss=
 github.com/oagentkit/textx v0.17.0/go.mod h1:hy5LiA9oflAQ9ani8d/MW8NwTaU8pyxc4wmXMvlyybk=
-github.com/oekit/pkg v0.91.0 h1:HyTAAbjzspJORstlAvCBT0FHBu8KpYf4NvKrZbX+Dgk=
-github.com/oekit/pkg v0.91.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
+github.com/oekit/pkg v0.92.0 h1:g8sJHBS2ZeHmr7YmIvJylUo4eByNEs1AbyV1yVy2j8Q=
+github.com/oekit/pkg v0.92.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
 github.com/onsi/ginkgo v1.6.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
 github.com/onsi/ginkgo v1.8.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
 github.com/onsi/gomega v1.5.0/go.mod h1:ex+gbHU/CVuBBDIJjb2X0qEXbFg53c61hWP/1CpauHY=
