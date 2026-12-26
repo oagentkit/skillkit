@@ -2,6 +2,72 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.11.1] — 2026-12-26
+
+### 修复(pack)：LoadToolManifests 接受 .yml 清单后缀（skillkit#191）
+
+- parseDir 的清单文件判定改用 manifestServer：同时认 .yaml 与 .yml，
+  此前 koko.yml 被静默忽略、契约面缺一份且零信号。
+- 同目录同 server 双后缀并存时产警告并按 .yaml 生效（ReadDir 字典序先入）；
+  包 .yml 覆盖 _shared 基线仍按整文件替换规则。
+- 补回归测试：.yml 装载、包 .yml 覆盖基线、双后缀冲突警告。
+
+### 修复(disclose)：点名精确命中改为大小写无关（skillkit#190）
+
+- scoreOf 的点名精确命中从原值字节相等（mention == s.Name）改为与
+  entry.lowerName 比较；Disclose 侧点名归一复用 normalizeSkillName
+  （TrimSpace + 小写），与 Exclude/名称包含同一口径。
+- 大小写变体点名（VUE/vue 点名 Vue）重新拿到 1000 点名分，不再被
+  描述词相关度信号反超，兑现「点名优先」判据 1。
+- scoreOf 去掉未小写化的 mention 入参；同步测试现算 oracle 的点名口径。
+- 补回归测试：大小写变体点名、跨大小写/中文技能名表驱动用例。
+
+### 修复(skill)：别名表回写加代数校验，防止打赢 Invalidate（skillkit#189）
+
+- FileProvider 新增 aliasGen（p.mu 保护）：Invalidate 与外部 Resolve 读盘
+  重载清空别名表时递增代数；scanAliases 回写前校验代数一致才写入，
+  读盘期间发生失效则丢弃陈旧回写，下次 CanonicalName 按新盘面重扫。
+- scanAliases 重建期间以内部 ctx 标记豁免自身内嵌 Resolve 的清空/推进，
+  保证正常首扫仍能写入别名表；外部并发调用不受影响。
+- 补回归测试：OnCorrupt 确定性时序复现 Invalidate 击败在途扫描，以及
+  无并发失效时首扫/缓存命中路径正常。
+
+### 修复(skill)：LibMeta.Validate 校验 Context/Agent（skillkit#187）
+
+- context 仅允许空串/fork/fork_with_context（与 eino ContextMode 同值），
+  非法值在 LoadFromFS 阶段报错并点名路径与字段，不再静默退回 inline 执行。
+- context 为 fork/fork_with_context 时要求 agent 非空（含纯空白），
+  把运行期 AgentHub 失败前置到加载期。
+- 补表驱动回归测试。
+
+### 修复(skill)：半可信 Name/Description 出口统一单行消毒（skillkit#186 #188）
+
+- ListPrompt 的 Name/Title/Description 与 ADKBackend.List/Get 的
+  FrontMatter.Name/Description 统一改用 guardx/fence.EscapeUntrustedSingleLine：
+  先折叠单行再中和行首结构标记，堵住多行 Description 顶格伪指令行穿透，
+  以及 ADKBackend 绕过 ListPrompt 消毒口径把未净化文本交 eino 渲染的回归。
+- ADKBackend 把 FrontMatter.Name 明确为消毒展示名，调用身份仍是 Library
+  规范名；Get 增加按同一消毒口径的展示名反查，清单展示名可原样回填加载，
+  多技能折叠后同名时显式报错。
+- 补回归测试：多行 description 折叠/中和、ADKBackend List/Get 消毒与
+  展示名回填 Get 端到端。
+
+- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.90.0
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oekit/pkg` | `v0.89.1` | `v0.90.0` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。
+无站点生成物（该仓不需要）
+
+
 ## [v0.11.0] — 2026-12-24
 
 ### 新增(skill)：提供 eino adk/middlewares/skill Backend 适配器（skillkit#182）
