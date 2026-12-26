@@ -116,6 +116,10 @@ type FileProvider struct {
 	mu      sync.RWMutex
 	cache   map[string]*fileCacheEntry // key = name@version（与 cacheKey 同键空间）
 	aliases map[string]string          // 展示名(frontmatter name) → 规范引用名（懒扫描）
+	// aliasGen 别名表代数（p.mu 保护；skillkit#189）：Invalidate 与外部
+	// Resolve 重载清空时递增；scanAliases 回写前比对，防止在途扫描把失效前
+	// 读出的陈旧别名表写回复生（旧别名继续解析、新别名被挡）。
+	aliasGen uint64
 }
 
 // fileCacheEntry 缓存条目：解析产物 + 源文件指纹。指纹两轴缺一不可——粗粒度
@@ -166,7 +170,7 @@ func (p *FileProvider) Invalidate(name string) {
 	clean := filepath.Clean("/" + name)[1:]
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.aliases = nil
+	p.invalidateAliasesLocked()
 	for key := range p.cache {
 		if key == name || key == clean ||
 			strings.HasPrefix(key, name+"@") || strings.HasPrefix(key, clean+"@") {
@@ -223,7 +227,13 @@ func (p *FileProvider) Resolve(ctx context.Context, ref Ref) (*Skill, error) {
 	// Resolve 无法逐项精确修补；清空后由 CanonicalName 懒重建（既有缓存
 	// 条目仍在，重建只多一遍 stat 复验）。此前别名表只在首扫写入、全文件
 	// 无清空点——清单展示新 Title、按新 Title 加载恒失败。
-	p.aliases = nil
+	// 例外：scanAliases 重建别名表时内嵌调用的 Resolve 不清空/不推进代数
+	// （skillkit#189）——那次读盘本身就是别名表的新盘面，否则扫描自己的
+	// 重载会让随后的代数校验永远失配、别名表永远写不进去。外部并发
+	// Resolve 不带标记，照常让在途扫描的陈旧回写作废。
+	if ctx.Value(aliasScanCtxKey{}) == nil {
+		p.invalidateAliasesLocked()
+	}
 	p.cache[key] = &fileCacheEntry{skill: s, path: path, mtime: fi.ModTime(), size: fi.Size()}
 	p.mu.Unlock()
 	return s, nil
@@ -430,9 +440,11 @@ func (p *FileProvider) scanAliases(ctx context.Context) map[string]string {
 		p.mu.Unlock()
 		return m
 	}
+	gen := p.aliasGen
 	p.mu.Unlock()
 
-	metas, err := p.ListSkills(ctx)
+	// 标记 ctx：本次重建内嵌的 Resolve 不推进代数（见 aliasScanCtxKey）。
+	metas, err := p.ListSkills(context.WithValue(ctx, aliasScanCtxKey{}, true))
 	if err != nil {
 		// 失败不写缓存：下次调用重试（ListSkills 内部已对单 skill 损坏
 		// continue 容忍——走到这里的 err 是目录级故障，值得重试）
@@ -449,9 +461,25 @@ func (p *FileProvider) scanAliases(ctx context.Context) map[string]string {
 		}
 	}
 	p.mu.Lock()
-	p.aliases = m
+	// 代数校验（skillkit#189）：读盘期间若发生过 Invalidate 或外部 Resolve
+	// 重载清空，别名代数已变——本次扫描读到的是失效前盘面，不得写回覆盖。
+	// 本次调用仍返回 m（扫描时点语义），下一次 CanonicalName 按新盘面重扫。
+	if p.aliasGen == gen {
+		p.aliases = m
+	}
 	p.mu.Unlock()
 	return m
+}
+
+// aliasScanCtxKey 标记「本次 ListSkills/Resolve 调用来自 scanAliases 自身的
+// 别名表重建」（skillkit#189）：重建嵌套的 Resolve 不清空别名表、不推进代数；
+// 外部并发调用不带该标记，照常压制在途扫描的陈旧回写。
+type aliasScanCtxKey struct{}
+
+// invalidateAliasesLocked 清空别名表并推进代数（调用方持 p.mu）。
+func (p *FileProvider) invalidateAliasesLocked() {
+	p.aliasGen++
+	p.aliases = nil
 }
 
 // Lister 可选能力：支持"发现 + 决策使用"的 Provider（渐进披露模式需要）。
