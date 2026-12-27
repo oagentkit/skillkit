@@ -3,6 +3,7 @@ package skill
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/cloudwego/eino/components/tool"
@@ -96,6 +97,9 @@ type useSkillOut struct {
 // opts 可选：WithContentCap 限定单次返回全文上限（超限截断 + 尾部声明——
 // LLM 可感知的诚实形态，不静默吞内容；缺省 DefaultContentCap，≤0 = 不限）。
 func AsSkillTool(p Provider, allowed []string, opts ...ToolOption) (tool.BaseTool, error) {
+	if isNilValue(p) {
+		return nil, fmt.Errorf("skill: provider 不能为 nil 或 typed-nil（工具执行期会在 Resolve 上 nil 解引用 panic）")
+	}
 	if _, ok := p.(Lister); !ok {
 		return nil, fmt.Errorf("skill: provider 不支持发现（未实现 Lister），无法做决策使用")
 	}
@@ -116,6 +120,20 @@ func AsSkillTool(p Provider, allowed []string, opts ...ToolOption) (tool.BaseToo
 		return nil, err
 	}
 	return t, nil
+}
+
+// isNilValue 接口值的 nil 判定（含包装在接口里的 typed-nil 指针）：只判
+// p == nil 会放行 typed-nil，随后 p.Resolve 在 nil 接收者上 panic。
+func isNilValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface, reflect.Func:
+		return rv.IsNil()
+	}
+	return false
 }
 
 // runUseSkill use_skill 工具执行体：别名归一化 → allowed 校验 → Resolve → 截断。
