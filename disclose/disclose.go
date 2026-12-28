@@ -15,7 +15,12 @@ type Skill struct {
 	Name string
 	// Description 一句话描述（相关度打分用）。
 	Description string
-	// Resources 该技能能处理的资源路径/后缀（如 "**/*.vue"、"deploy/"）。
+	// Resources 该技能能处理的资源路径/后缀，只有三种显式形态（见 match.go
+	// 的匹配口径）：目录前缀（如 "deploy/"）、后缀（如 ".vue"）、路径段
+	// （如 "src/logs"，按连续完整路径段匹配）。
+	//
+	// 不做 glob：含 "*"/"?" 的声明在 New 加载期报错（不静默接受，issue #207）——
+	// 匹配内核不做 glob 展开，glob 形态永远不命中。
 	Resources []string
 	// Tags 自由标签（宿主可用它做粗筛）。
 	Tags []string
@@ -71,7 +76,10 @@ func cloneSkill(s Skill) Skill {
 //
 //   - 名字非空且唯一（重名会让「点名」指到两个技能，而判定方无从知道是哪个）；
 //   - 描述非空（没有描述就无法按相关度打分，它只能靠点名命中——那等于假装登记了）；
-//   - 资源项非空串（空串会匹配一切，把一个技能变成万能匹配）。
+//   - 资源项非空串（空串会匹配一切，把一个技能变成万能匹配）；
+//   - 资源项不含 glob 字符 "*"/"?"（匹配内核不做 glob，只认目录前缀/后缀/
+//     路径段三种显式形态；glob 形态永远不命中，静默接受会让该技能的资源
+//     披露通道无声失效，issue #207）。
 func New(skills []Skill) (*Catalog, error) {
 	c := &Catalog{byName: make(map[string]Skill, len(skills))}
 	for _, s := range skills {
@@ -88,6 +96,9 @@ func New(skills []Skill) (*Catalog, error) {
 		for _, r := range s.Resources {
 			if strings.TrimSpace(r) == "" {
 				return nil, fmt.Errorf("disclose: 技能 %q 有空的资源项（空串会匹配一切）", name)
+			}
+			if strings.ContainsAny(r, "*?") {
+				return nil, fmt.Errorf("disclose: 技能 %q 的资源项 %q 含 glob 字符（匹配内核不做 glob，只认目录前缀/后缀/路径段三种形态；glob 形态永远不命中）", name, r)
 			}
 		}
 		s.Name = name
