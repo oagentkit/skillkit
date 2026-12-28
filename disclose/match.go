@@ -109,7 +109,8 @@ func scoreOf(e entry, mentionLower string, words map[string]bool, pathsLower []s
 //     连续路径段序列匹配。
 //
 // 不做完整 glob：glob 的语义（** 是否跨层）各实现不同，而以上三种已能表达
-// 全部实际用法，且判据无歧义。段级而非子串是安全/相关性两面共同的要求：
+// 全部实际用法，且判据无歧义。含 "*"/"?" 的声明因此在 New 加载期 fail-fast
+// （skillkit#207）——不让它静默落入 default 分支按字面路径段匹配而永不命中。段级而非子串是安全/相关性两面共同的要求：
 // 子串会把不相关技能（含其资源与标签）注入上下文。
 // resourceHitLower 资源匹配的**唯一**判定实现；两侧入参须已是小写形态。
 //
