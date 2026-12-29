@@ -2,6 +2,63 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.12.1] — 2026-12-29
+
+### 修复(skill)：ListSkills 区分非技能条目与损坏技能——无 SKILL.md 的目录与 README.md 不再误报/误登记
+
+- 目录形态判据对齐 Library.loadEntry：root/<name>/SKILL.md 存在才算候选；
+  .git/assets/_shared 等无 SKILL.md 的第一层目录静默跳过，不占用 OnCorrupt
+  （stat 非 ErrNotExist 的故障仍视为候选，交 Resolve 上抛，真错误不吞）
+- 文件形态 root/<name>.md 维持既有约定（无 frontmatter 也算技能），但 README /
+  AGENTS / CHANGELOG / LICENSE / CONTRIBUTING 等通用说明文档名不再是技能条目
+- 候选条目 Resolve 失败（如 SKILL.md 读不了 EISDIR）仍经 OnCorrupt 留痕
+- 更新 TestListSkillsOnCorrupt 损坏样本为真损坏候选（SKILL.md 读不了）
+- 新增 skill/issue_214_test.go 回归（旧实现 FAIL 3 条，新实现 PASS）
+验证：GOWORK=off go build ./... / go test -race ./... / gofmt -l / golangci-lint 全绿
+Refs #214
+
+### 修复(skill)：capContent 把截断声明计入 cap 预算，最终输出总字节不再超上限
+
+- 正文预算 = cap - 声明字节：此前先按 cap 截正文再拼约 146 字节声明，总长恒超
+  上限（cap=50 输出 196 字节，WithContentCap(1000) 输出 1146 字节）
+- 完整声明装不下时退化最小声明（保留正文前缀 + 省略标记 "…"）；连最小声明都
+  装不下时按预算截断最小声明（极小预算仍 <= cap、rune 对齐）；拼接后兜底
+  TruncBytes，任何分支不输出超预算字节（与 RenderList #126 同口径）
+- 未超限路径原样返回且不重算 Checksum；截断路径 Checksum 对最终产物重算
+- 新增 skill/issue_213_test.go 表驱动用例：极小预算/声明边界/正文刚好不超/
+  超 1 字节/多字节正文/公开入口 WithContentCap(1000)（旧实现 FAIL，新实现 PASS）
+验证：GOWORK=off go build ./... / go test -race ./... / gofmt -l / golangci-lint 全绿
+Refs #213
+
+### 修复(disclose)：New 重名校验改用 normalizeSkillName 归一，与点名/Exclude 同口径
+
+- Vue / vue 等大小写（及首尾空格）变体不再能同时入目录：此前判重按原值字节
+  比较，点名返回两条同分（score=1000）技能、Exclude 一条连带排掉另一条
+- byName 键同步归一化，entry.lowerName 与判重键同源（单一口径 normalizeSkillName）
+- 撞名时报错点名两侧原写法，便于宿主定位冲突条目
+- 新增 disclose/issue_212_test.go：大小写变体重名表驱动用例（旧实现 FAIL 4 例、
+  新实现 PASS）；归一后不同的名字不受误伤
+验证：GOWORK=off go build ./... / go test -race ./... / gofmt -l / golangci-lint 全绿
+Refs #212
+
+- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.9
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oagentkit/guardx` | `v0.34.7` | `v0.34.9` |
+| `github.com/oagentkit/textx` | `v0.17.1` | `v0.18.0` |
+| `github.com/oekit/pkg` | `v0.93.2` | `v0.94.0` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。
+无站点生成物（该仓不需要）
+
+
 ## [v0.12.0] — 2026-12-28
 
 ### 修复(disclose)：Skill.Resources 文档去掉 glob 示例，New 拒绝含 *? 的声明
