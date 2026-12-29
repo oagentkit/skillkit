@@ -171,9 +171,10 @@ func TestListSkillsOnCorrupt(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(dir, "good"), 0o755)
 	_ = os.WriteFile(filepath.Join(dir, "good", "SKILL.md"),
 		[]byte("---\nname: good\ndescription: d\n---\n\nBODY"), 0o644)
-	// bad 目录无 SKILL.md（Resolve 报「未找到」——发现面唯一真实损坏形态：
-	// frontmatter 解析是宽松语义，unclosed 围栏整份当正文不算损坏）
-	_ = os.MkdirAll(filepath.Join(dir, "bad"), 0o755)
+	// bad/SKILL.md 是目录：候选已成立（存在 SKILL.md）、读取报 EISDIR → 真损坏
+	// （skillkit#214：无 SKILL.md 的目录是非技能内容，静默跳过、不算损坏；
+	// frontmatter 解析是宽松语义，unclosed 围栏整份当正文也不算损坏）
+	_ = os.MkdirAll(filepath.Join(dir, "bad", "SKILL.md"), 0o755)
 	fp := NewFileProvider(dir)
 	var corrupted []string
 	fp.OnCorrupt = func(name string, err error) { corrupted = append(corrupted, name) }
