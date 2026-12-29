@@ -94,8 +94,9 @@ type useSkillOut struct {
 // allowed 限定可加载的 skill 名（空 = 目录全量）；与静态注入互斥使用。
 // 与 rag.KnowledgeService.AsTool 同范式。
 //
-// opts 可选：WithContentCap 限定单次返回全文上限（超限截断 + 尾部声明——
-// LLM 可感知的诚实形态，不静默吞内容；缺省 DefaultContentCap，≤0 = 不限）。
+// opts 可选：WithContentCap 限定单次返回全文上限（最终输出总字节，含尾部
+// 截断声明；超限截断 + 尾部声明——LLM 可感知的诚实形态，不静默吞内容；
+// 缺省 DefaultContentCap，≤0 = 不限）。
 func AsSkillTool(p Provider, allowed []string, opts ...ToolOption) (tool.BaseTool, error) {
 	if isNilValue(p) {
 		return nil, fmt.Errorf("skill: provider 不能为 nil 或 typed-nil（工具执行期会在 Resolve 上 nil 解引用 panic）")
@@ -169,11 +170,24 @@ type skillToolCfg struct {
 // ToolOption AsSkillTool 装配选项。
 type ToolOption func(*skillToolCfg)
 
-// WithContentCap 限定 use_skill 单次返回全文上限（字节）。超限截断并在尾部
-// 追加声明（模型可感知，不静默吞内容）；≤0 = 不限。缺省 DefaultContentCap。
+// WithContentCap 限定 use_skill 单次返回全文上限（字节）——**最终输出总字节**
+// （含尾部截断声明）不超过 n（skillkit#213）。超限截断并在尾部追加声明（模型
+// 可感知，不静默吞内容）；≤0 = 不限。缺省 DefaultContentCap。
 func WithContentCap(n int) ToolOption {
 	return func(c *skillToolCfg) { c.contentCap = n }
 }
+
+// 截断声明的两级形态（skillkit#213）：
+//
+//   - truncatedNote 完整声明（固定尾注，约 146 字节）；
+//   - minimalTruncatedNote 预算连完整声明都装不下时的最小声明——仍带省略标记
+//     "…"，读者能分辨「这是被截断的产物」。
+//
+// 两者都计入 capBytes 预算：最终输出总字节 ≤ capBytes（含声明）。
+const (
+	truncatedNote        = "\n\n[系统提示] 技能全文超过上限已截断；以上为前缀内容，请基于已有信息继续，必要时申请平台侧拆分技能。"
+	minimalTruncatedNote = "…（技能全文超上限已截断）"
+)
 
 // capContent 就地施加全文上限（截断 + 尾部声明；≤0 = 不限）。截断发生时
 // Checksum 对**截断产物**重算（skillkit#67）：自证锚点的契约是「绑定实际
@@ -183,18 +197,41 @@ func WithContentCap(n int) ToolOption {
 // 要么被宿主整只关掉。重算用与两个 Provider 同一 canonical 单源
 // contentChecksum，锚点在截断形态下依然可校验；未截断路径不受影响
 // （Checksum 本就与 Content 一致）。
+//
+// 预算口径 = 最终输出总字节（含声明，skillkit#213）：声明从 capBytes 里先扣，
+// 正文按剩余预算截断。此前先按 capBytes 截正文再拼约 146 字节声明，总长恒超
+// 上限（cap=50 输出 196 字节）——与 RenderList 的 #126 同一契约：任何分支都不
+// 输出超预算字节。预算装不下完整声明时退化为最小声明（仍保留正文前缀与省略
+// 标记）；连最小声明都装不下时按预算截断最小声明（极小预算仍 ≤ cap、不切碎
+// rune）。
 func capContent(out *useSkillOut, capBytes int) {
 	if capBytes <= 0 {
 		return
 	}
-	// TruncBytes：字节预算 + rune 对齐（截断可切出非法 UTF-8 尾字节，json
-	// 序列化时退化为替换符）
-	cut, truncated := textutil.TruncBytes(out.Content, capBytes)
-	if !truncated {
+	// 未超限：原样返回，不重算 Checksum（Provider 口径本就与 Content 一致）。
+	if len(out.Content) <= capBytes {
 		return
 	}
-	out.Content = cut +
-		"\n\n[系统提示] 技能全文超过上限已截断；以上为前缀内容，请基于已有信息继续，必要时申请平台侧拆分技能。"
+	note := truncatedNote
+	bodyBudget := capBytes - len(note)
+	if bodyBudget < 0 {
+		// 完整声明装不下：退化为最小声明，余量仍给正文前缀
+		note = minimalTruncatedNote
+		bodyBudget = capBytes - len(note)
+	}
+	if bodyBudget < 0 {
+		// 连最小声明都装不下：按预算截断最小声明（rune 对齐）
+		out.Content, _ = textutil.TruncBytes(note, capBytes)
+	} else {
+		// TruncBytes：字节预算 + rune 对齐（截断可切出非法 UTF-8 尾字节，json
+		// 序列化时退化为替换符）
+		cut, _ := textutil.TruncBytes(out.Content, bodyBudget)
+		out.Content = cut + note
+	}
+	// 兜底：任何分支都不输出超预算字节（与 RenderList #126 同款）
+	if len(out.Content) > capBytes {
+		out.Content, _ = textutil.TruncBytes(out.Content, capBytes)
+	}
 	out.Checksum = contentChecksum(out.Content)
 }
 
