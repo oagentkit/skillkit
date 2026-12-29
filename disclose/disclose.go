@@ -74,7 +74,11 @@ func cloneSkill(s Skill) Skill {
 //
 // 自检项（任一不满足即报错，不静默去重/取第一个）：
 //
-//   - 名字非空且唯一（重名会让「点名」指到两个技能，而判定方无从知道是哪个）；
+//   - 名字非空且唯一（重名会让「点名」指到两个技能，而判定方无从知道是哪个）。
+//     唯一性按 normalizeSkillName 归一（TrimSpace + 小写）后判定，与点名 /
+//     Exclude / 名称包含的匹配口径同源（skillkit#212）：此前按原值字节比较，
+//     "Vue" 与 "vue" 可同时入目录——点名返回两条同分（score=1000）技能、顺序
+//     由名字字典序决定，Exclude 一条连带排掉另一条；
 //   - 描述非空（没有描述就无法按相关度打分，它只能靠点名命中——那等于假装登记了）；
 //   - 资源项非空串（空串会匹配一切，把一个技能变成万能匹配）；
 //   - 资源项不含 glob 字符 "*"/"?"（匹配内核不做 glob，只认目录前缀/后缀/
@@ -87,8 +91,11 @@ func New(skills []Skill) (*Catalog, error) {
 		if name == "" {
 			return nil, errors.New("disclose: 技能名为空（点名与留痕都无从定位）")
 		}
-		if _, ok := c.byName[name]; ok {
-			return nil, fmt.Errorf("disclose: 技能名 %q 重复（点名会指到两个技能）", name)
+		// 判重键与点名/Exclude 同一归一化口径（normalizeSkillName，skillkit#212）。
+		// 撞名报错点名两侧原写法，便于宿主定位到底是哪两条冲突。
+		key := normalizeSkillName(name)
+		if prev, ok := c.byName[key]; ok {
+			return nil, fmt.Errorf("disclose: 技能名 %q 与 %q 重复（大小写与首尾空格归一后同名，点名会指到两个技能）", prev.Name, name)
 		}
 		if strings.TrimSpace(s.Description) == "" {
 			return nil, fmt.Errorf("disclose: 技能 %q 没有描述（只能靠点名命中，等于假装登记了）", name)
@@ -107,12 +114,12 @@ func New(skills []Skill) (*Catalog, error) {
 		s = cloneSkill(s)
 		c.skills = append(c.skills, entry{
 			skill:          s,
-			lowerName:      strings.ToLower(name),
+			lowerName:      key,
 			lowerDesc:      strings.ToLower(s.Description),
 			lowerTags:      lowerEach(s.Tags),
 			lowerResources: lowerDeclared(s.Resources),
 		})
-		c.byName[name] = s
+		c.byName[key] = s
 	}
 	slices.SortFunc(c.skills, func(a, b entry) int { return strings.Compare(a.skill.Name, b.skill.Name) })
 	return c, nil
