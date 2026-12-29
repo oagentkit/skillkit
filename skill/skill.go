@@ -99,10 +99,13 @@ type Provider interface {
 // CanonicalName 重扫——改 frontmatter name 后清单展示与加载归一化同步刷新。
 type FileProvider struct {
 	// OnCorrupt 单个 skill 解析失败回调（nil 安全，oagentkit/skillkit#36）：
-	// ListSkills 对损坏条目 continue 跳过（发现不阻塞），损坏经此观测——
+	// ListSkills 对损坏**候选**条目 continue 跳过（发现不阻塞），损坏经此观测——
 	// 此前静默丢弃，清单缺一条无从归因。同名双形态并存（root/<name>/ 与
-	// root/<name>.md，skillkit#125）的布局冲突亦经此留痕。本仓不引入日志
-	// 依赖（tier 纪律），宿主经回调接告警面。
+	// root/<name>.md，skillkit#125）的布局冲突亦经此留痕。
+	//
+	// 非技能条目（无 SKILL.md 的目录、README.md 等说明文档，skillkit#214）
+	// **不**经此回调——它们与「内容损坏」不是同一件事，静默跳过。
+	// 本仓不引入日志依赖（tier 纪律），宿主经回调接告警面。
 	OnCorrupt func(name string, err error)
 
 	Root string
@@ -339,9 +342,61 @@ func (p *FileProvider) loadSkill(ref Ref, name string) (*Skill, string, os.FileI
 
 // ---------- 发现与决策使用（渐进披露） ----------
 
+// docMarkdownNames 根目录第一层不构成技能的通用说明文档名（小写、不含 .md
+// 后缀）。技能布局约定里 root/<name>.md 是单文件技能形态，但 README/AGENTS 这类
+// 仓库说明文档与技能同处一个根目录时不是技能——此前被登记成 Name="README" 的
+// 技能条目进入发现清单（skillkit#214）。技能的 .md 形态因此不得占用这些文档名。
+var docMarkdownNames = map[string]bool{
+	"readme":          true,
+	"agents":          true,
+	"claude":          true,
+	"changelog":       true,
+	"contributing":    true,
+	"license":         true,
+	"licence":         true,
+	"notice":          true,
+	"security":        true,
+	"code_of_conduct": true,
+	"support":         true,
+	"authors":         true,
+	"maintainers":     true,
+	"codeowners":      true,
+}
+
+// isSkillMarkdown 报告根目录第一层的 *.md 文件名是否构成技能候选：去 .md 后缀
+// 后名字非空，且不是通用说明文档名（大小写无关）。
+func isSkillMarkdown(fileName string) bool {
+	stem := strings.TrimSuffix(fileName, ".md")
+	if stem == "" {
+		return false
+	}
+	return !docMarkdownNames[strings.ToLower(stem)]
+}
+
+// dirHasSkillFile 报告 root/<name>/SKILL.md 是否存在——技能目录形态的**唯一**
+// 判据（与 Library.loadEntry「无 SKILL.md 的目录跳过」同一约定）。
+//
+// 只有「不存在」（ErrNotExist）判为非技能目录；其余 stat 故障（权限/IO）一律视为
+// 候选，交由 Resolve 原样上抛并经 OnCorrupt 留痕——真错误不得被这里吞成静默跳过。
+func (p *FileProvider) dirHasSkillFile(name string) bool {
+	_, err := p.statFile(filepath.Join(p.Root, name, "SKILL.md"))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
 // ListSkills 枚举目录下全部 skill 的元数据（不含正文）。
 // 供提示词注入"可用 skill 清单"——agent 据此决策加载哪个（经 use_skill 工具）。
 // 实现 Lister 接口。
+//
+// # 技能候选的判定（skillkit#214）
+//
+//   - 目录形态 root/<name>/SKILL.md：目录下存在 SKILL.md 才算候选；`.git`、
+//     `assets`、`_shared` 等无 SKILL.md 的第一层目录是非技能内容，静默跳过，
+//     不占用 OnCorrupt（此前一律交给 Resolve 失败误报成「损坏技能」）；
+//   - 文件形态 root/<name>.md：第一层 *.md 是单文件技能（无 frontmatter 也算，
+//     既有约定）；README.md / AGENTS.md 等通用说明文档名不是技能（见
+//     docMarkdownNames），同样静默跳过；
+//   - 候选条目 Resolve 失败（如 SKILL.md 读不了/权限拒绝）才是真损坏，仍经
+//     OnCorrupt 留痕。
 //
 // 同一引用名的两种布局（root/<name>/SKILL.md 与 root/<name>.md）并存时只产出
 // 一条（oagentkit/skillkit#125）：目录形态优先，与 loadSkill 的候选序同口径
@@ -363,8 +418,14 @@ func (p *FileProvider) ListSkills(ctx context.Context) ([]Meta, error) {
 			var refName string
 			switch {
 			case pass == 0 && e.IsDir():
+				if !p.dirHasSkillFile(name) {
+					continue // 非技能目录（无 SKILL.md）：静默跳过，不占用 OnCorrupt
+				}
 				refName = name // root/<name>/SKILL.md
 			case pass == 1 && !e.IsDir() && strings.HasSuffix(name, ".md"):
+				if !isSkillMarkdown(name) {
+					continue // 通用说明文档（README.md 等）：不是技能条目
+				}
 				refName = strings.TrimSuffix(name, ".md") // root/<name>.md
 			default:
 				continue
