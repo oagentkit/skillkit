@@ -71,10 +71,10 @@ github.com/modern-go/reflect2 v1.0.2 h1:xBagoLtFs94CBntxluKeaWgTMpvLxC4ur3nMaC9G
 github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/nikolalohinski/gonja v1.5.3 h1:GsA+EEaZDZPGJ8JtpeGN78jidhOlxeJROpqMT9fTj9c=
 github.com/nikolalohinski/gonja v1.5.3/go.mod h1:RmjwxNiXAEqcq1HeK5SSMmqFJvKOfTfXhkJv6YBtPa4=
-github.com/oagentkit/guardx v0.34.11 h1:hFgd9HSDeuik4GqPux7TefvpsP6WVPMW4RrrI38tf1E=
-github.com/oagentkit/guardx v0.34.11/go.mod h1:dsxVvrNWEv+A8tqjjFQssH5r6UH2SO4JrKcCjrc5CO8=
-github.com/oagentkit/textx v0.18.0 h1:GNgf7aXb0n/zTlRcEWH5RGBnCHZhh4GiI5Ug/VlIpTA=
-github.com/oagentkit/textx v0.18.0/go.mod h1:dnnUmii7ylJXN5KCofQPBPjxiwoqJEhIszwI4hQWobM=
+github.com/oagentkit/guardx v0.34.12 h1:dFEBDGJ3pJvbf1JEALWTZjDkkUrsgXYH/+a5W8K3Neg=
+github.com/oagentkit/guardx v0.34.12/go.mod h1:ddvBMNbgENEW+4xkt2RxD48RO6gezLVIvs3w/m7xQt8=
+github.com/oagentkit/textx v0.18.1 h1:uCwa/jRDVUHf5uBAJ5HphPFUphNA2ImUmCwueSnmt4I=
+github.com/oagentkit/textx v0.18.1/go.mod h1:klT7hllDBIJZkwLdC5Zd+eAPO8j6UVvjPs9s63HzMSY=
 github.com/oekit/pkg v0.94.2 h1:zprL2Pc+XVHzjwnLujzZlQKZkp0p/75E5PcYOS9pf+k=
 github.com/oekit/pkg v0.94.2/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
 github.com/onsi/ginkgo v1.6.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
