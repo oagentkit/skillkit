@@ -7,7 +7,7 @@ require (
 	github.com/cloudwego/eino v0.9.24
 	github.com/oagentkit/guardx v0.34.15
 	github.com/oagentkit/textx v0.18.2
-	github.com/oekit/pkg v0.95.1
+	github.com/oekit/pkg v0.95.2
 	gopkg.in/yaml.v3 v3.0.1
 )
 
